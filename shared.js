@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 var GOOGLE_CLIENT_ID = '196760392472-2o522dfb6aj38fito4uqga3d51sktpi4.apps.googleusercontent.com';
-var API_URL = 'https://script.google.com/macros/s/AKfycbxESSO7cRwr7zM9-qAKN4yFCQGPerfb-JG0F7HaTby4lnib5-2TrGMK5Ghz7y43ae69/exec';
+var API_URL = 'https://script.google.com/macros/s/AKfycbyL54iQ5l2EyGIkpKt0nNbdDMlwHPA63Xx1ke2AEyCrVGFmLLcfk4e6Mi7KKqnmMYwmzA/exec';
 
 // ── USUARIO ACTUAL ───────────────────────────────────────────────────
 var CRM = { user: null };
