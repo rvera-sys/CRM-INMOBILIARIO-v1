@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Ingresar</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#1a0000,#cc0000 50%,#003DA5);padding:1rem}
+.card{background:#fff;border-radius:18px;padding:2.5rem 2rem;width:100%;max-width:380px;text-align:center}
+.logo b{font-size:38px;font-weight:800;color:#cc0000;letter-spacing:-1px;display:block;margin-bottom:4px}
+.logo small{font-size:12px;color:#aaa;display:block;margin-bottom:2rem}
+.err{padding:.65rem .9rem;border-radius:7px;font-size:13px;margin-bottom:1rem;background:#fff5f5;color:#791F1F;border:0.5px solid #f09595;text-align:left}
+.hidden{display:none}
+.hint{margin-top:1.5rem;font-size:11px;color:#bbb;line-height:1.7}
+.spin{display:inline-block;width:18px;height:18px;border:2px solid #eee;border-top-color:#cc0000;border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#loading-msg{margin-top:1rem;font-size:13px;color:#999}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="logo">
+    <b>RE/MAX</b>
+    <small>Panel de gestión de agentes</small>
+  </div>
+
+  <div id="err" class="err hidden"></div>
+  <div id="loading-msg" class="hidden"><span class="spin"></span>Verificando acceso…</div>
+
+  <div id="g_id_onload"
+    data-client_id="196760392472-2o522dfb6aj38fito4uqga3d51sktpi4.apps.googleusercontent.com"
+    data-callback="handleCredentialResponse"
+    data-auto_prompt="false">
+  </div>
+  <div class="g_id_signin"
+    data-type="standard"
+    data-theme="outline"
+    data-size="large"
+    data-text="signin_with"
+    data-locale="es"
+    data-width="320">
+  </div>
+
+  <p class="hint">
+    🔐 El primer usuario que ingrese será <strong>Broker</strong><br>
+    👤 Los siguientes serán Agentes<br>
+    El Broker puede cambiar roles desde Administración
+  </p>
+</div></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="shared.js"></script>
+<script>
+// Si ya hay sesión, ir al dashboard
+(function(){
+  if(loadSession()) window.location.replace('dashboard.html');
+})();
+
+async function handleCredentialResponse(response) {
+  showLoading(true);
+  try {
+    var payload = decodeJWT(response.credential);
+    if(!payload){ showErr('No se pudo leer la respuesta de Google.'); return; }
+
+    // Llamar al Apps Script via GET
+    var result = await db.login(payload.email, payload.name, payload.picture||'');
+
+    if(result.error){
+      showErr(result.error);
+      return;
+    }
+
+    saveSession(result.user);
+    window.location.replace('dashboard.html');
+
+  } catch(e) {
+    console.error(e);
+    showErr('Error al conectar con el servidor. Revisá la consola (F12) para más detalles.\n\n' + e.message);
+  }
+}
+
+function decodeJWT(token) {
+  try {
+    var b64 = token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    return JSON.parse(decodeURIComponent(atob(b64).split('').map(function(c){
+      return '%'+('00'+c.charCodeAt(0).toString(16)).slice(-2);
+    }).join('')));
+  } catch(e){ return null; }
+}
+
+function showErr(msg) {
+  showLoading(false);
+  var e = document.getElementById('err');
+  e.textContent = msg;
+  e.classList.remove('hidden');
+}
+function showLoading(v) {
+  document.getElementById('loading-msg').classList.toggle('hidden', !v);
+  if(v) document.getElementById('err').classList.add('hidden');
+}
+</script>
+</body>
+</html>

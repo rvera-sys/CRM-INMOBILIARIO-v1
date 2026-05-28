@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Referidos</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">🔄 Referidos</div>
+        <div class="ph-sub" id="ref-sub"></div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Nuevo referido</button>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" style="margin-bottom:1rem">
+      <div class="kpi"><div class="kpi-label">Total referidos</div><div class="kpi-val" id="k-total">—</div></div>
+      <div class="kpi warn"><div class="kpi-label">Pendientes</div><div class="kpi-val" id="k-pend">—</div></div>
+      <div class="kpi good"><div class="kpi-label">Cerrados</div><div class="kpi-val" id="k-closed">—</div></div>
+      <div class="kpi good"><div class="kpi-label">Comisiones</div><div class="kpi-val" id="k-comm" style="font-size:16px">—</div></div>
+    </div>
+
+    <div class="card">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Origen</th><th>Destino</th><th>Cliente</th><th>Fecha</th><th>Tipo</th><th>Comisión</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="mtit">Nuevo referido</div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fgrid">
+        <div class="frow"><label>Agente origen</label><input id="rorg" placeholder="Tu nombre o email"></div>
+        <div class="frow"><label>Agente destino</label><input id="rdst" placeholder="Agente que recibe"></div>
+      </div>
+      <div class="frow"><label>Nombre del cliente referido</label><input id="rcli" placeholder="Juan Pérez"></div>
+      <div class="fgrid">
+        <div class="frow"><label>Fecha</label><input id="rfecha" type="date"></div>
+        <div class="frow">
+          <label>Tipo de operación</label>
+          <select id="rtipo">
+            <option value="venta">Venta</option>
+            <option value="alquiler">Alquiler</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Comisión acordada ($)</label><input id="rcomm" type="number" placeholder="0"></div>
+        <div class="frow">
+          <label>Estado</label>
+          <select id="rst">
+            <option value="pending">Pendiente</option>
+            <option value="active">En proceso</option>
+            <option value="closed">Cerrado</option>
+            <option value="cancelled">Cancelado</option>
+          </select>
+        </div>
+      </div>
+      <div class="frow"><label>Notas</label><textarea id="rnotes" placeholder="Detalles del referido…"></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="bsave" onclick="save()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid,all=[],eid=null;
+var ST={pending:['badge-amber','Pendiente'],active:['badge-blue','En proceso'],closed:['badge-green','Cerrado'],cancelled:['badge-gray','Cancelado']};
+(async function(){var r=await initPage('referidos.html');if(!r)return;uid=r.user.id;await load();})();
+async function load(){
+  var r=await db.query('referrals',{user_id:uid,orderBy:'referral_date',order:'desc'});
+  all=r.data||[];
+  document.getElementById('ref-sub').textContent=all.length+' referido'+(all.length!==1?'s':'');
+  document.getElementById('k-total').textContent=all.length;
+  document.getElementById('k-pend').textContent=all.filter(function(r2){return r2.status==='pending'||r2.status==='active';}).length;
+  document.getElementById('k-closed').textContent=all.filter(function(r2){return r2.status==='closed';}).length;
+  document.getElementById('k-comm').textContent=fmt$(all.filter(function(r2){return r2.status==='closed';}).reduce(function(s,r2){return s+Number(r2.commission||0);},0));
+  render(all);
+}
+function render(list){var tb=document.getElementById('tbody');if(!list.length){tb.innerHTML='<tr><td colspan="8"><div class="empty">Sin referidos.</div></td></tr>';return;}tb.innerHTML=list.map(function(r2){var st=ST[r2.status]||['badge-gray',r2.status];return'<tr><td style="font-weight:500">'+r2.origin_agent+'</td><td>'+(r2.dest_agent||'—')+'</td><td>'+r2.client_name+'</td><td style="color:var(--text3)">'+fd(r2.referral_date)+'</td><td><span class="badge badge-gray">'+(r2.operation_type||'—')+'</span></td><td class="fw text-green">'+fmt$(r2.commission)+'</td><td><span class="badge '+st[0]+'">'+st[1]+'</span></td><td><button class="btn btn-sm" data-id="'+r2.id+'" onclick="editBtn(this)">Editar</button></td></tr>';}).join('');}
+function editBtn(btn){edit(btn.getAttribute('data-id'));}
+function openModal(){eid=null;document.getElementById('mtit').textContent='Nuevo referido';['rorg','rdst','rcli','rcomm','rnotes'].forEach(function(i){document.getElementById(i).value='';});document.getElementById('rfecha').value=hoy();document.getElementById('rtipo').value='venta';document.getElementById('rst').value='pending';document.getElementById('modal').classList.remove('hidden');}
+function closeModal(){document.getElementById('modal').classList.add('hidden');eid=null;}
+function edit(id){var it=null;for(var i=0;i<all.length;i++){if(all[i].id===id){it=all[i];break;}}if(!it)return;eid=id;document.getElementById('mtit').textContent='Editar referido';document.getElementById('rorg').value=it.origin_agent||'';document.getElementById('rdst').value=it.dest_agent||'';document.getElementById('rcli').value=it.client_name||'';document.getElementById('rfecha').value=it.referral_date||hoy();document.getElementById('rtipo').value=it.operation_type||'venta';document.getElementById('rcomm').value=it.commission||'';document.getElementById('rst').value=it.status||'pending';document.getElementById('rnotes').value=it.notes||'';document.getElementById('modal').classList.remove('hidden');}
+async function save(){
+  var org=document.getElementById('rorg').value.trim(),cli=document.getElementById('rcli').value.trim();
+  if(!org||!cli){toast('Origen y cliente requeridos','error');return;}
+  var btn=document.getElementById('bsave');btn.disabled=true;btn.textContent='Guardando...';
+  var p={origin_agent:org,dest_agent:document.getElementById('rdst').value.trim()||null,client_name:cli,referral_date:document.getElementById('rfecha').value,operation_type:document.getElementById('rtipo').value,commission:parseFloat(document.getElementById('rcomm').value)||0,status:document.getElementById('rst').value,notes:document.getElementById('rnotes').value.trim()||null,updated_at:new Date().toISOString(),user_id:uid};
+  var r=eid?await db.update('referrals',eid,p):await db.insert('referrals',p);
+  btn.disabled=false;btn.textContent='Guardar';
+  if(r.error){toast('Error: '+r.error,'error');return;}
+  toast(eid?'Referido actualizado':'Referido creado');closeModal();await load();
+}
+</script>
+</body>
+</html>

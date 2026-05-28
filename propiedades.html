@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Propiedades</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">🏡 Propiedades</div>
+        <div class="ph-sub" id="prop-sub"></div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Nueva propiedad</button>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" style="margin-bottom:1rem">
+      <div class="kpi"><div class="kpi-label">En venta</div><div class="kpi-val" id="k-venta">—</div><div class="kpi-sub">activas</div></div>
+      <div class="kpi"><div class="kpi-label">En alquiler</div><div class="kpi-val" id="k-alq">—</div><div class="kpi-sub">activas</div></div>
+      <div class="kpi good"><div class="kpi-label">Vendidas</div><div class="kpi-val" id="k-sold">—</div><div class="kpi-sub">este año</div></div>
+      <div class="kpi good"><div class="kpi-label">Valor total</div><div class="kpi-val" id="k-val" style="font-size:16px">—</div><div class="kpi-sub">en cartera USD</div></div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="flex gap-sm" style="flex-wrap:wrap">
+        <input type="search" id="q" placeholder="Buscar por dirección, zona…" style="flex:1;min-width:180px" oninput="doFilter()">
+        <select id="fop" onchange="doFilter()" style="width:auto">
+          <option value="">Todas las operaciones</option>
+          <option value="venta">Venta</option>
+          <option value="alquiler">Alquiler</option>
+        </select>
+        <select id="fst" onchange="doFilter()" style="width:auto">
+          <option value="">Todos los estados</option>
+          <option value="active">Activa</option>
+          <option value="sold">Vendida</option>
+          <option value="rented">Alquilada</option>
+          <option value="off">Fuera de cartera</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Dirección</th><th>Tipo</th><th>Operación</th><th>Precio USD</th><th>Propietario</th><th>Estado</th><th>WhatsApp</th><th></th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="mtit">Nueva propiedad</div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="frow"><label>Dirección *</label><input id="pdir" placeholder="Av. Corrientes 1234, CABA"></div>
+      <div class="fgrid">
+        <div class="frow">
+          <label>Tipo de propiedad</label>
+          <select id="ptipo">
+            <option value="departamento">Departamento</option>
+            <option value="casa">Casa</option>
+            <option value="ph">PH</option>
+            <option value="local">Local comercial</option>
+            <option value="oficina">Oficina</option>
+            <option value="terreno">Terreno</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+        <div class="frow">
+          <label>Operación</label>
+          <select id="pop">
+            <option value="venta">Venta</option>
+            <option value="alquiler">Alquiler</option>
+          </select>
+        </div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Precio (USD)</label><input id="pprecio" type="number" placeholder="150000"></div>
+        <div class="frow"><label>Superficie (m²)</label><input id="psup" type="number" placeholder="70"></div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Nombre del propietario</label><input id="pown" placeholder="Carlos López"></div>
+        <div class="frow"><label>Teléfono propietario</label><input id="pownt" placeholder="11-5555-1234" type="tel"></div>
+      </div>
+      <div class="frow">
+        <label>Estado</label>
+        <select id="pst">
+          <option value="active">Activa en cartera</option>
+          <option value="sold">Vendida</option>
+          <option value="rented">Alquilada</option>
+          <option value="off">Fuera de cartera</option>
+        </select>
+      </div>
+      <div class="frow"><label>Descripción / Características</label><textarea id="pdesc" placeholder="3 amb, 2 baños, cochera, luminoso…"></textarea></div>
+      <div class="frow"><label>Link MercadoLibre / portales</label><input id="plink" placeholder="https://…" type="url"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="bsave" onclick="save()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid,all=[],eid=null;
+var TIPO={departamento:'Depto.',casa:'Casa',ph:'PH',local:'Local',oficina:'Oficina',terreno:'Terreno',otro:'Otro'};
+var ST={active:['badge-blue','Activa'],sold:['badge-green','Vendida'],rented:['badge-amber','Alquilada'],off:['badge-gray','Inactiva']};
+(async function(){var r=await initPage('propiedades.html');if(!r)return;uid=r.user.id;await load();})();
+async function load(){
+  var r=await db.query('properties',{user_id:uid,orderBy:'created_at',order:'desc'});
+  all=r.data||[];
+  document.getElementById('prop-sub').textContent=all.length+' propiedad'+(all.length!==1?'es':'');
+  document.getElementById('k-venta').textContent=all.filter(function(p){return p.status==='active'&&p.operation_type==='venta';}).length;
+  document.getElementById('k-alq').textContent=all.filter(function(p){return p.status==='active'&&p.operation_type==='alquiler';}).length;
+  document.getElementById('k-sold').textContent=all.filter(function(p){return p.status==='sold'||p.status==='rented';}).length;
+  var totalVal=all.filter(function(p){return p.status==='active';}).reduce(function(s,p){return s+Number(p.price||0);},0);
+  document.getElementById('k-val').textContent=fmtU(totalVal);
+  render(all);
+}
+function waLink(phone){return'https://wa.me/54'+phone.replace(/[^\d]/g,'');}
+function render(list){
+  var tb=document.getElementById('tbody');
+  if(!list.length){tb.innerHTML='<tr><td colspan="8"><div class="empty">Sin propiedades.<br><button class="btn btn-primary" style="margin-top:.75rem" onclick="openModal()">+ Agregar</button></div></td></tr>';return;}
+  tb.innerHTML=list.map(function(p){
+    var st=ST[p.status]||['badge-gray','—'];
+    var wa=p.owner&&p.owner.phone?'<a href="'+waLink(p.owner.phone)+'" target="_blank" class="btn btn-sm" style="background:#25D366;color:#fff;border-color:#25D366">WhatsApp</a>':'—';
+    return '<tr><td><div style="font-weight:500;font-size:13px">'+p.address+'</div>'+(p.area?'<div style="font-size:11px;color:var(--text3)">'+p.area+' m²</div>':'')+'</td>'
+      +'<td><span class="badge badge-gray">'+(TIPO[p.property_type]||'—')+'</span></td>'
+      +'<td>'+(p.operation_type?p.operation_type.charAt(0).toUpperCase()+p.operation_type.slice(1):'—')+'</td>'
+      +'<td style="font-weight:500">'+fmtU(p.price)+'</td>'
+      +'<td>'+(p.owner&&p.owner.name?p.owner.name:'—')+'</td>'
+      +'<td><span class="badge '+st[0]+'">'+st[1]+'</span></td>'
+      +'<td>'+wa+'</td>'
+      +'<td><button class="btn btn-sm" data-id="'+p.id+'" onclick="editBtn(this)">Editar</button></td></tr>';
+  }).join('');
+}
+function editBtn(btn){edit(btn.getAttribute('data-id'));}
+function doFilter(){var q=document.getElementById('q').value.toLowerCase(),op=document.getElementById('fop').value,st=document.getElementById('fst').value;render(all.filter(function(p){return(!q||(p.address||'').toLowerCase().indexOf(q)>=0)&&(!op||p.operation_type===op)&&(!st||p.status===st);}));}
+function openModal(){eid=null;document.getElementById('mtit').textContent='Nueva propiedad';['pdir','pprecio','psup','pown','pownt','pdesc','plink'].forEach(function(i){document.getElementById(i).value='';});document.getElementById('ptipo').value='departamento';document.getElementById('pop').value='venta';document.getElementById('pst').value='active';document.getElementById('modal').classList.remove('hidden');}
+function closeModal(){document.getElementById('modal').classList.add('hidden');eid=null;}
+function edit(id){var p=null;for(var i=0;i<all.length;i++){if(all[i].id===id){p=all[i];break;}}if(!p)return;eid=id;document.getElementById('mtit').textContent='Editar propiedad';document.getElementById('pdir').value=p.address||'';document.getElementById('ptipo').value=p.property_type||'departamento';document.getElementById('pop').value=p.operation_type||'venta';document.getElementById('pprecio').value=p.price||'';document.getElementById('psup').value=p.area||'';document.getElementById('pown').value=(p.owner&&p.owner.name)||'';document.getElementById('pownt').value=(p.owner&&p.owner.phone)||'';document.getElementById('pst').value=p.status||'active';document.getElementById('pdesc').value=p.description||'';document.getElementById('plink').value=p.portal_link||'';document.getElementById('modal').classList.remove('hidden');}
+async function save(){
+  var addr=document.getElementById('pdir').value.trim();if(!addr){toast('La direccion es requerida','error');return;}
+  var btn=document.getElementById('bsave');btn.disabled=true;btn.textContent='Guardando...';
+  var p={address:addr,property_type:document.getElementById('ptipo').value,operation_type:document.getElementById('pop').value,price:parseFloat(document.getElementById('pprecio').value)||null,area:parseFloat(document.getElementById('psup').value)||null,owner:{name:document.getElementById('pown').value.trim()||null,phone:document.getElementById('pownt').value.trim()||null},status:document.getElementById('pst').value,description:document.getElementById('pdesc').value.trim()||null,portal_link:document.getElementById('plink').value.trim()||null,updated_at:new Date().toISOString(),user_id:uid};
+  var r=eid?await db.update('properties',eid,p):await db.insert('properties',p);
+  btn.disabled=false;btn.textContent='Guardar';
+  if(r.error){toast('Error: '+r.error,'error');return;}
+  toast(eid?'Propiedad actualizada':'Propiedad guardada');closeModal();await load();
+}
+</script>
+</body>
+</html>

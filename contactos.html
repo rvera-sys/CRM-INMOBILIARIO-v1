@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Contactos</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">📇 Contactos</div>
+        <div class="ph-sub" id="cnt-sub"></div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Nuevo contacto</button>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="flex gap-sm" style="flex-wrap:wrap">
+        <input type="search" id="q" placeholder="Buscar por nombre, teléfono, email…" style="flex:1;min-width:180px" oninput="doFilter()">
+        <select id="fst" onchange="doFilter()" style="width:auto">
+          <option value="">Todos los estados</option>
+          <option value="active">Activo</option>
+          <option value="inactive">Inactivo</option>
+          <option value="closed">Cerrado</option>
+        </select>
+        <select id="ftype" onchange="doFilter()" style="width:auto">
+          <option value="">Todos los tipos</option>
+          <option value="comprador">Comprador</option>
+          <option value="vendedor">Vendedor</option>
+          <option value="inversor">Inversor</option>
+          <option value="referido">Referido</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Tabla -->
+    <div class="card">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Contacto</th>
+              <th>Teléfono</th>
+              <th>Tipo</th>
+              <th>Última acción</th>
+              <th>Próximo seguimiento</th>
+              <th>Cumpleaños</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal: Contacto -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="mtit">Nuevo contacto</div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="frow"><label>Nombre completo *</label><input id="cn" placeholder="Nombre Apellido"></div>
+      <div class="fgrid">
+        <div class="frow"><label>Teléfono</label><input id="cp" placeholder="11-1234-5678" type="tel"></div>
+        <div class="frow"><label>Email</label><input id="ce" placeholder="email@ejemplo.com" type="email"></div>
+      </div>
+      <div class="fgrid">
+        <div class="frow">
+          <label>Tipo de contacto</label>
+          <select id="ctype">
+            <option value="">Sin definir</option>
+            <option value="comprador">Comprador</option>
+            <option value="vendedor">Vendedor</option>
+            <option value="inversor">Inversor</option>
+            <option value="referido">Referido</option>
+          </select>
+        </div>
+        <div class="frow">
+          <label>Estado</label>
+          <select id="cs">
+            <option value="active">Activo</option>
+            <option value="inactive">Inactivo</option>
+            <option value="closed">Cerrado</option>
+          </select>
+        </div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Cumpleaños</label><input id="cbday" type="date"></div>
+        <div class="frow"><label>Próximo seguimiento</label><input id="cnext" type="date"></div>
+      </div>
+      <div class="frow"><label>Notas</label><textarea id="cno" placeholder="Observaciones, intereses, zona buscada…"></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="bsave" onclick="save()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Registrar acción -->
+<div class="overlay hidden" id="modal-act">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Registrar acción</div>
+      <button class="btn btn-sm" onclick="closeAct()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="frow">
+        <label>Tipo de acción</label>
+        <select id="at">
+          <option value="call">Llamada</option>
+          <option value="visit">Visita</option>
+          <option value="email">Email</option>
+          <option value="meeting">Reunión</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="other">Otro</option>
+        </select>
+      </div>
+      <div class="frow"><label>Notas</label><textarea id="ano" placeholder="¿Qué se habló?"></textarea></div>
+      <div class="frow"><label>Próximo seguimiento</label><input type="date" id="afu"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeAct()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveAct()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid, all=[], eid=null, acid=null;
+var SL={active:'Activo',inactive:'Inactivo',closed:'Cerrado'};
+var AL={call:'Llamada',visit:'Visita',email:'Email',meeting:'Reunión',whatsapp:'WhatsApp',other:'Otro'};
+var TL={comprador:'Comprador',vendedor:'Vendedor',inversor:'Inversor',referido:'Referido'};
+var BC={active:'badge-green',inactive:'badge-gray',closed:'badge-red'};
+
+(async function(){ var r=await initPage('contactos.html'); if(!r) return; uid=r.user.id; await load(); })();
+
+async function load(){
+  var r=await db.query('contacts',{user_id:uid,orderBy:'next_action_date'});
+  all=r.data||[];
+  document.getElementById('cnt-sub').textContent=all.length+' contacto'+(all.length!==1?'s':'');
+  render(all);
+}
+function render(list){
+  var tb=document.getElementById('tbody');
+  if(!list.length){tb.innerHTML='<tr><td colspan="8"><div class="empty">Sin contactos aún.<br><button class="btn btn-primary" style="margin-top:.75rem" onclick="openModal()">+ Agregar contacto</button></div></td></tr>';return;}
+  var today=hoy();
+  tb.innerHTML=list.map(function(c){
+    var od=c.next_action_date&&c.next_action_date<today&&c.status==='active';
+    var lastAct=c.last_action?(AL[c.last_action.type]||c.last_action.type):'—';
+    var birthday=c.birthday?fd2(c.birthday):'—';
+    var tipo=c.contact_type?TL[c.contact_type]:'—';
+    return '<tr>'
+      +'<td><div style="display:flex;align-items:center;gap:9px"><div class="avatar avatar-sm">'+ini(c.name)+'</div><div><div style="font-weight:500;font-size:13px">'+c.name+'</div>'+(c.email?'<div style="font-size:11px;color:var(--text3)">'+c.email+'</div>':'')+'</div></div></td>'
+      +'<td style="color:var(--text2)">'+(c.phone||'—')+'</td>'
+      +'<td><span class="badge badge-gray">'+tipo+'</span></td>'
+      +'<td style="color:var(--text2)">'+lastAct+'</td>'
+      +'<td style="color:'+(od?'var(--red)':'var(--text2)')+';font-weight:'+(od?600:400)+'">'+fd(c.next_action_date)+(od?' ⚠️':'')+'</td>'
+      +'<td style="color:var(--text3)">'+birthday+'</td>'
+      +'<td><span class="badge '+(BC[c.status]||'badge-gray')+'">'+SL[c.status]+'</span></td>'
+      +'<td><div class="flex gap-sm"><button class="btn btn-sm btn-primary" data-id="'+c.id+'" onclick="openActBtn(this)">Acción</button><button class="btn btn-sm" data-id="'+c.id+'" onclick="editBtn(this)">Editar</button></div></td>'
+      +'</tr>';
+  }).join('');
+}
+function openActBtn(btn){openAct(btn.getAttribute('data-id'));}
+function editBtn(btn){edit(btn.getAttribute('data-id'));}
+function doFilter(){
+  var q=document.getElementById('q').value.toLowerCase(),st=document.getElementById('fst').value,tp=document.getElementById('ftype').value;
+  render(all.filter(function(c){return(!q||(c.name||'').toLowerCase().indexOf(q)>=0||(c.phone||'').indexOf(q)>=0||(c.email||'').toLowerCase().indexOf(q)>=0)&&(!st||c.status===st)&&(!tp||c.contact_type===tp);}));
+}
+function openModal(){eid=null;document.getElementById('mtit').textContent='Nuevo contacto';['cn','cp','ce','cno','cbday','cnext'].forEach(function(i){document.getElementById(i).value='';});document.getElementById('cs').value='active';document.getElementById('ctype').value='';document.getElementById('modal').classList.remove('hidden');}
+function closeModal(){document.getElementById('modal').classList.add('hidden');eid=null;}
+function edit(id){var c=null;for(var i=0;i<all.length;i++){if(all[i].id===id){c=all[i];break;}}if(!c)return;eid=id;document.getElementById('mtit').textContent='Editar contacto';document.getElementById('cn').value=c.name||'';document.getElementById('cp').value=c.phone||'';document.getElementById('ce').value=c.email||'';document.getElementById('cs').value=c.status||'active';document.getElementById('ctype').value=c.contact_type||'';document.getElementById('cno').value=c.notes||'';document.getElementById('cbday').value=c.birthday||'';document.getElementById('cnext').value=c.next_action_date||'';document.getElementById('modal').classList.remove('hidden');}
+async function save(){
+  var name=document.getElementById('cn').value.trim();if(!name){toast('El nombre es requerido','error');return;}
+  var btn=document.getElementById('bsave');btn.disabled=true;btn.textContent='Guardando…';
+  var p={name:name,phone:document.getElementById('cp').value.trim()||null,email:document.getElementById('ce').value.trim()||null,status:document.getElementById('cs').value,contact_type:document.getElementById('ctype').value||null,notes:document.getElementById('cno').value.trim()||null,birthday:document.getElementById('cbday').value||null,next_action_date:document.getElementById('cnext').value||null,updated_at:new Date().toISOString(),user_id:uid};
+  var r=eid?await db.update('contacts',eid,p):await db.insert('contacts',p);
+  btn.disabled=false;btn.textContent='Guardar';
+  if(r.error){toast('Error al guardar','error');return;}
+  toast(eid?'Contacto actualizado':'Contacto creado');closeModal();await load();
+}
+function openAct(id){acid=id;document.getElementById('ano').value='';document.getElementById('at').value='call';document.getElementById('afu').value='';document.getElementById('modal-act').classList.remove('hidden');}
+function closeAct(){document.getElementById('modal-act').classList.add('hidden');acid=null;}
+async function saveAct(){
+  if(!acid)return;
+  var at=document.getElementById('at').value,notes=document.getElementById('ano').value.trim(),fu=document.getElementById('afu').value;
+  var upd={last_action:{type:at,date:hoy(),notes:notes},updated_at:new Date().toISOString()};
+  if(fu)upd.next_action_date=fu;
+  var r=await db.update('contacts',acid,upd);
+  if(r.error){toast('Error al registrar','error');return;}
+  toast('Acción registrada');closeAct();await load();
+}
+</script>
+</body>
+</html>

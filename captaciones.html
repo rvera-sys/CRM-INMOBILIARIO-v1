@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Captaciones</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">🏠 Captaciones</div>
+        <div class="ph-sub" id="cap-sub"></div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Nueva captación</button>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" style="margin-bottom:1rem">
+      <div class="kpi"><div class="kpi-label">Activas</div><div class="kpi-val" id="st-act">—</div><div class="kpi-sub">en cartera</div></div>
+      <div class="kpi good"><div class="kpi-label">Vendidas</div><div class="kpi-val" id="st-sold">—</div><div class="kpi-sub">este año</div></div>
+      <div class="kpi warn"><div class="kpi-label">Alquiladas</div><div class="kpi-val" id="st-rent">—</div><div class="kpi-sub">este año</div></div>
+      <div class="kpi good"><div class="kpi-label">Comisiones RE/MAX</div><div class="kpi-val" id="st-comm" style="font-size:18px">—</div><div class="kpi-sub">acumulado</div></div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="flex gap-sm" style="flex-wrap:wrap">
+        <input type="search" id="q" placeholder="Buscar propiedad o cliente…" style="flex:1;min-width:180px" oninput="doFilter()">
+        <select id="fst" onchange="doFilter()" style="width:auto">
+          <option value="">Todos los estados</option>
+          <option value="active">Activa</option>
+          <option value="sold">Vendida</option>
+          <option value="rented">Alquilada</option>
+          <option value="cancelled">Cancelada</option>
+        </select>
+        <select id="fop" onchange="doFilter()" style="width:auto">
+          <option value="">Todas las operaciones</option>
+          <option value="venta">Venta</option>
+          <option value="alquiler">Alquiler</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Tabla -->
+    <div class="card">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Propiedad</th>
+              <th>Cliente</th>
+              <th>Operación</th>
+              <th>Fecha</th>
+              <th>Valor USD</th>
+              <th>Com. RE/MAX</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal: Captación -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="mtit">Nueva captación</div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="frow"><label>Propiedad / Dirección *</label><input id="pn" placeholder="Av. Corrientes 1234, CABA"></div>
+      <div class="fgrid">
+        <div class="frow"><label>Nombre del cliente *</label><input id="cn" placeholder="Juan Pérez"></div>
+        <div class="frow"><label>Teléfono del cliente</label><input id="cph" placeholder="11-1234-5678" type="tel"></div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Fecha de captación</label><input id="cd" type="date"></div>
+        <div class="frow">
+          <label>Tipo de operación</label>
+          <select id="cop">
+            <option value="venta">Venta</option>
+            <option value="alquiler">Alquiler</option>
+          </select>
+        </div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Valor de venta (USD)</label><input id="cv" type="number" placeholder="150000" oninput="calc()"></div>
+        <div class="frow"><label>% Comisión total</label><input id="cc" type="number" step="0.5" placeholder="6" oninput="calc()"></div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>% Agente</label><input id="cpa" type="number" placeholder="45" oninput="calc()"></div>
+        <div class="frow"><label>% IVA aplicado</label><input id="civa" type="number" placeholder="21" oninput="calc()"></div>
+      </div>
+
+      <!-- Preview comisiones -->
+      <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:.85rem">
+        <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--text2)">ESTIMACIÓN DE COMISIONES</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">
+          <div><div style="font-size:10px;color:var(--text3)">Comisión total</div><div id="prev-t" style="font-weight:700;color:var(--blue)">$0</div></div>
+          <div><div style="font-size:10px;color:var(--text3)">RE/MAX</div><div id="prev-r" style="font-weight:700;color:var(--green)">$0</div></div>
+          <div><div style="font-size:10px;color:var(--text3)">Tu parte</div><div id="prev-a" style="font-weight:700;color:var(--red)">$0</div></div>
+        </div>
+      </div>
+
+      <div class="frow">
+        <label>Estado</label>
+        <select id="cs">
+          <option value="active">Activa</option>
+          <option value="sold">Vendida</option>
+          <option value="rented">Alquilada</option>
+          <option value="cancelled">Cancelada</option>
+        </select>
+      </div>
+      <div class="frow"><label>Notas</label><textarea id="cnotes" placeholder="Observaciones sobre la propiedad…"></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="bsave" onclick="save()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid, all=[], eid=null;
+var ST={active:['badge-blue','Activa'],sold:['badge-green','Vendida'],rented:['badge-amber','Alquilada'],cancelled:['badge-gray','Cancelada']};
+(async function(){var r=await initPage('captaciones.html');if(!r)return;uid=r.user.id;await load();})();
+async function load(){
+  var r=await db.query('captures',{user_id:uid,orderBy:'capture_date',order:'desc'});
+  all=r.data||[];
+  document.getElementById('cap-sub').textContent=all.length+' captación'+(all.length!==1?'es':'');
+  document.getElementById('st-act').textContent=all.filter(function(c){return c.status==='active';}).length;
+  document.getElementById('st-sold').textContent=all.filter(function(c){return c.status==='sold';}).length;
+  document.getElementById('st-rent').textContent=all.filter(function(c){return c.status==='rented';}).length;
+  document.getElementById('st-comm').textContent=fmt$(all.reduce(function(s,c){return s+Number(c.commission_remax||0);},0));
+  render(all);
+}
+function render(list){
+  var tb=document.getElementById('tbody');
+  if(!list.length){tb.innerHTML='<tr><td colspan="8"><div class="empty">Sin captaciones aún.<br><button class="btn btn-primary" style="margin-top:.75rem" onclick="openModal()">+ Nueva captación</button></div></td></tr>';return;}
+  tb.innerHTML=list.map(function(c){
+    var st=ST[c.status]||['badge-gray',c.status];
+    var cn=(c.client&&c.client.name)||'—';
+    var op=c.operation_type||'venta';
+    return '<tr>'
+      +'<td><div style="font-weight:500;font-size:13px">'+c.property_name+'</div>'+(c.notes?'<div style="font-size:11px;color:var(--text3)">'+c.notes.substring(0,40)+'</div>':'')+'</td>'
+      +'<td style="color:var(--text2)">'+cn+(c.client&&c.client.phone?'<div style="font-size:11px;color:var(--text3)">'+c.client.phone+'</div>':'')+'</td>'
+      +'<td><span class="badge badge-gray">'+op.charAt(0).toUpperCase()+op.slice(1)+'</span></td>'
+      +'<td style="color:var(--text3)">'+fd(c.capture_date)+'</td>'
+      +'<td style="color:var(--text2)">'+fmtU(c.sale_value)+'</td>'
+      +'<td class="fw text-green">'+fmt$(c.commission_remax)+'</td>'
+      +'<td><span class="badge '+st[0]+'">'+st[1]+'</span></td>'
+      +'<td><button class="btn btn-sm" data-id="'+c.id+'" onclick="editBtn(this)">Editar</button></td>'
+      +'</tr>';
+  }).join('');
+}
+function editBtn(btn){editC(btn.getAttribute('data-id'));}
+function doFilter(){
+  var q=document.getElementById('q').value.toLowerCase(),st=document.getElementById('fst').value,op=document.getElementById('fop').value;
+  render(all.filter(function(c){return(!q||((c.property_name||'').toLowerCase().indexOf(q)>=0)||((c.client&&c.client.name||'').toLowerCase().indexOf(q)>=0))&&(!st||c.status===st)&&(!op||(c.operation_type||'venta')===op);}));
+}
+function calc(){var v=parseFloat(document.getElementById('cv').value)||0,p=parseFloat(document.getElementById('cc').value)||0,pa=parseFloat(document.getElementById('cpa').value)||45,t=v*p/100,remax=t/2,agente=remax*pa/100;document.getElementById('prev-t').textContent=fmt$(t);document.getElementById('prev-r').textContent=fmt$(remax);document.getElementById('prev-a').textContent=fmt$(agente);}
+function openModal(){eid=null;document.getElementById('mtit').textContent='Nueva captación';['pn','cn','cph','cv','cc'].forEach(function(i){document.getElementById(i).value='';});document.getElementById('cpa').value='45';document.getElementById('civa').value='21';document.getElementById('cd').value=hoy();document.getElementById('cs').value='active';document.getElementById('cop').value='venta';document.getElementById('cnotes').value='';['prev-t','prev-r','prev-a'].forEach(function(i){document.getElementById(i).textContent='$0';});document.getElementById('modal').classList.remove('hidden');}
+function closeModal(){document.getElementById('modal').classList.add('hidden');eid=null;}
+function editC(id){var c=null;for(var i=0;i<all.length;i++){if(all[i].id===id){c=all[i];break;}}if(!c)return;eid=id;document.getElementById('mtit').textContent='Editar captación';document.getElementById('pn').value=c.property_name||'';document.getElementById('cn').value=(c.client&&c.client.name)||'';document.getElementById('cph').value=(c.client&&c.client.phone)||'';document.getElementById('cd').value=c.capture_date||hoy();document.getElementById('cv').value=c.sale_value||'';document.getElementById('cc').value=c.commission_percentage||'';document.getElementById('cpa').value=c.agent_percentage||45;document.getElementById('civa').value=c.iva_percentage||21;document.getElementById('cs').value=c.status||'active';document.getElementById('cop').value=c.operation_type||'venta';document.getElementById('cnotes').value=c.notes||'';calc();document.getElementById('modal').classList.remove('hidden');}
+async function save(){
+  var pname=document.getElementById('pn').value.trim(),cname=document.getElementById('cn').value.trim();
+  if(!pname||!cname){toast('Propiedad y cliente son requeridos','error');return;}
+  var v=parseFloat(document.getElementById('cv').value)||0,cp=parseFloat(document.getElementById('cc').value)||0,pa=parseFloat(document.getElementById('cpa').value)||45,tc=v*cp/100,remax=tc/2,agente=remax*pa/100;
+  var btn=document.getElementById('bsave');btn.disabled=true;btn.textContent='Guardando…';
+  var p={property_name:pname,client:{name:cname,phone:document.getElementById('cph').value.trim()||null},capture_date:document.getElementById('cd').value,operation_type:document.getElementById('cop').value,sale_value:v,commission_percentage:cp,agent_percentage:pa,iva_percentage:parseFloat(document.getElementById('civa').value)||21,commission_remax:remax,commission_agent:agente,status:document.getElementById('cs').value,notes:document.getElementById('cnotes').value.trim()||null,updated_at:new Date().toISOString(),user_id:uid};
+  var r=eid?await db.update('captures',eid,p):await db.insert('captures',p);
+  btn.disabled=false;btn.textContent='Guardar';
+  if(r.error){toast('Error: '+r.error,'error');return;}
+  toast(eid?'Captación actualizada':'Captación creada');closeModal();await load();
+}
+</script>
+</body>
+</html>

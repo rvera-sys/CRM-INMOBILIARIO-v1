@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Calendario</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-head{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);text-align:center;padding:4px}
+.cal-day{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:6px;min-height:72px;font-size:11px;transition:background .1s}
+.cal-day:hover{background:var(--surface2)}
+.cal-day.today{border-color:var(--red);border-width:1.5px}
+.cal-day.other{background:var(--surface2);opacity:.5}
+.cal-num{font-size:12px;font-weight:600;margin-bottom:3px}
+.cal-day.today .cal-num{color:var(--red)}
+.cal-ev{border-radius:3px;padding:1px 4px;margin-bottom:2px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-bday{background:#9b59b6;color:#fff}
+.ev-follow{background:var(--red);color:#fff}
+.ev-capture{background:var(--green);color:#fff}
+@media(max-width:768px){.cal-day{min-height:50px;}.cal-ev{display:none}.cal-num{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">📅 Calendario</div>
+        <div class="ph-sub" id="cal-label"></div>
+      </div>
+      <div class="flex gap-sm">
+        <button class="btn" onclick="changeMonth(-1)">← Ant.</button>
+        <button class="btn" onclick="goToday()">Hoy</button>
+        <button class="btn" onclick="changeMonth(1)">Sig. →</button>
+      </div>
+    </div>
+
+    <!-- Notificaciones -->
+    <div id="notif-box" class="card" style="margin-bottom:1rem;display:none">
+      <div class="card-title">🔔 Notificaciones</div>
+      <div id="notif-list"></div>
+    </div>
+
+    <!-- Calendario -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="cal-grid" style="margin-bottom:8px">
+        <div class="cal-head">Lun</div><div class="cal-head">Mar</div><div class="cal-head">Mié</div>
+        <div class="cal-head">Jue</div><div class="cal-head">Vie</div><div class="cal-head">Sáb</div><div class="cal-head">Dom</div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <!-- Leyenda -->
+    <div class="card">
+      <div class="card-title">Leyenda</div>
+      <div class="flex gap-sm" style="flex-wrap:wrap">
+        <div class="flex gap-sm" style="align-items:center"><div class="cal-ev ev-bday" style="width:60px">🎂 Cumple</div><span class="muted">Cumpleaños de contacto</span></div>
+        <div class="flex gap-sm" style="align-items:center"><div class="cal-ev ev-follow" style="width:60px">📞 Seg.</div><span class="muted">Seguimiento pendiente</span></div>
+        <div class="flex gap-sm" style="align-items:center"><div class="cal-ev ev-capture" style="width:60px">🏠 Cap.</div><span class="muted">Captación registrada</span></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid,contacts=[],captaciones=[];
+var curYear,curMonth;
+(async function(){
+  var r=await initPage('calendario.html');if(!r)return;uid=r.user.id;
+  var now=new Date();curYear=now.getFullYear();curMonth=now.getMonth();
+  var rc=await db.query('contacts',{user_id:uid});contacts=rc.data||[];
+  var rk=await db.query('captures',{user_id:uid});captaciones=rk.data||[];
+  renderCal();checkNotifs();
+})();
+function goToday(){var now=new Date();curYear=now.getFullYear();curMonth=now.getMonth();renderCal();}
+function changeMonth(d){curMonth+=d;if(curMonth<0){curMonth=11;curYear--;}if(curMonth>11){curMonth=0;curYear++;}renderCal();}
+function renderCal(){
+  document.getElementById('cal-label').textContent=MN[curMonth]+' '+curYear;
+  var first=new Date(curYear,curMonth,1),last=new Date(curYear,curMonth+1,0);
+  var startDow=(first.getDay()+6)%7,today=hoy();
+  var events={};
+  function addEv(ds,cls,text){if(!events[ds])events[ds]=[];events[ds].push({cls:cls,text:text});}
+  contacts.forEach(function(c){
+    if(c.birthday){var bp=c.birthday.split('-');if(bp.length===3){var bd=curYear+'-'+bp[1]+'-'+bp[2];addEv(bd,'ev-bday','Cumple '+c.name.split(' ')[0]);}}
+    var mm=String(curMonth+1).padStart(2,'0');
+    if(c.next_action_date&&c.next_action_date.startsWith(curYear+'-'+mm))addEv(c.next_action_date,'ev-follow','Seg. '+c.name.split(' ')[0]);
+  });
+  captaciones.forEach(function(k){
+    var mm=String(curMonth+1).padStart(2,'0');
+    if(k.capture_date&&k.capture_date.startsWith(curYear+'-'+mm))addEv(k.capture_date,'ev-capture',k.property_name.split(' ').slice(0,2).join(' '));
+  });
+  var html='';
+  for(var i=0;i<startDow;i++)html+='<div class="cal-day other"></div>';
+  for(var d=1;d<=last.getDate();d++){
+    var ds=curYear+'-'+String(curMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    var isT=ds===today;
+    var evs=(events[ds]||[]).slice(0,3).map(function(e){return'<div class="cal-ev '+e.cls+'">'+e.text+'</div>';}).join('');
+    html+='<div class="cal-day'+(isT?' today':'')+'"><div class="cal-num">'+d+'</div>'+evs+'</div>';
+  }
+  var rem=(7-(startDow+last.getDate())%7)%7;
+  for(var i=0;i<rem;i++)html+='<div class="cal-day other"></div>';
+  document.getElementById('calGrid').innerHTML=html;
+}
+function checkNotifs(){
+  var today=new Date(),notifs=[];
+  contacts.forEach(function(c){
+    if(c.birthday){var bp=c.birthday.split('-');if(bp.length===3){var bd=new Date(today.getFullYear(),parseInt(bp[1])-1,parseInt(bp[2]));var diff=Math.ceil((bd-today)/86400000);if(diff===0)notifs.push('Hoy es el cumpleanos de <strong>'+c.name+'</strong>');else if(diff===1)notifs.push('Manana cumpleanos de <strong>'+c.name+'</strong>');else if(diff===3)notifs.push('En 3 dias cumpleanos de <strong>'+c.name+'</strong>');}}
+    if(c.next_action_date&&c.next_action_date<=hoy())notifs.push('Seguimiento pendiente: <strong>'+c.name+'</strong> desde '+fd(c.next_action_date));
+  });
+  if(notifs.length){document.getElementById('notif-box').style.display='';document.getElementById('notif-list').innerHTML=notifs.map(function(n){return'<div style="padding:.55rem .75rem;border-radius:6px;background:var(--amber-light);border:0.5px solid #f5c97a;margin-bottom:6px;font-size:13px">'+n+'</div>';}).join('');}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Finanzas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">💰 Finanzas</div>
+        <div class="ph-sub" id="fin-per"></div>
+      </div>
+      <div class="flex gap-sm" style="flex-wrap:wrap;align-items:center">
+        <select id="sm" onchange="load()" style="width:auto">
+          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+          <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+          <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+        </select>
+        <input id="sy" type="number" style="width:90px" onchange="load()">
+        <button class="btn btn-primary" onclick="openM('income')">+ Ingreso</button>
+        <button class="btn" style="color:var(--red);border-color:var(--red-mid)" onclick="openM('expense')">+ Gasto</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" style="margin-bottom:1rem">
+      <div class="kpi good"><div class="kpi-label">Ingresos</div><div class="kpi-val" id="sum-i">$0</div><div class="kpi-sub">este período</div></div>
+      <div class="kpi bad"><div class="kpi-label">Gastos</div><div class="kpi-val" id="sum-e">$0</div><div class="kpi-sub">este período</div></div>
+      <div class="kpi" id="sum-bc"><div class="kpi-label">Balance neto</div><div class="kpi-val" id="sum-b">$0</div><div class="kpi-sub">ingresos − gastos</div></div>
+      <div class="kpi good"><div class="kpi-label">Ahorro</div><div class="kpi-val" id="sum-s">$0</div><div class="kpi-sub" id="sum-sp">% del ingreso</div></div>
+    </div>
+
+    <!-- Tabs + tabla -->
+    <div class="card">
+      <div class="tabs">
+        <button class="tab on" onclick="switchTab(this,'all')">Todos</button>
+        <button class="tab" onclick="switchTab(this,'income')">Ingresos</button>
+        <button class="tab" onclick="switchTab(this,'expense')">Gastos</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Tipo</th><th style="text-align:right">Monto</th><th></th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal: Transacción -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="mtit">Nuevo ingreso</div>
+      <button class="btn btn-sm" onclick="closeM()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fgrid">
+        <div class="frow"><label>Monto *</label><input id="ta" type="number" step="0.01" placeholder="0.00"></div>
+        <div class="frow"><label>Fecha</label><input id="td" type="date"></div>
+      </div>
+      <div class="frow"><label>Descripción</label><input id="tdes" placeholder="Descripción opcional"></div>
+      <div class="frow"><label>Categoría</label><select id="tcat"></select></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeM()">Cancelar</button>
+      <button class="btn btn-primary" id="bsave" onclick="save()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid,allTx=[],curType='income',curTab='all';
+var MNAMES=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+var IC={salary:'Sueldo/honorarios',commission:'Comisión RE/MAX',rental_income:'Alquiler cobrado',interest:'Intereses',other:'Otro ingreso'};
+var EC={marketing:'Marketing',office:'Oficina',transport:'Transporte',food:'Comidas',utilities:'Servicios',gym:'Gym/salud',personal:'Personal',taxes:'Impuestos',other:'Otro gasto'};
+(async function(){var r=await initPage('finanzas.html');if(!r)return;uid=r.user.id;var now=new Date();document.getElementById('sm').value=now.getMonth()+1;document.getElementById('sy').value=now.getFullYear();document.getElementById('td').value=hoy();await load();})();
+async function load(){
+  var m=document.getElementById('sm').value,y=document.getElementById('sy').value,mm=String(m).padStart(2,'0');
+  document.getElementById('fin-per').textContent=MNAMES[m]+' '+y;
+  var r=await db.query('transactions',{user_id:uid,dateGte:y+'-'+mm+'-01',dateLte:y+'-'+mm+'-31',orderBy:'date',order:'desc'});
+  allTx=r.data||[];updateSummary();render();
+}
+function updateSummary(){var inc=0,exp=0;allTx.forEach(function(t){if(t.type==='income')inc+=Number(t.amount);else exp+=Number(t.amount);});var bal=inc-exp,sp=inc>0?Math.round(bal/inc*100):0;document.getElementById('sum-i').textContent=fmt$(inc);document.getElementById('sum-e').textContent=fmt$(exp);document.getElementById('sum-b').textContent=fmt$(bal);document.getElementById('sum-bc').className='kpi '+(bal>=0?'good':'bad');document.getElementById('sum-s').textContent=fmt$(Math.max(bal,0));document.getElementById('sum-sp').textContent=sp+'% del ingreso';}
+function render(){var list=curTab==='income'?allTx.filter(function(t){return t.type==='income';}):curTab==='expense'?allTx.filter(function(t){return t.type==='expense';}):allTx;var tb=document.getElementById('tbody');if(!list.length){tb.innerHTML='<tr><td colspan="6"><div class="empty">Sin transacciones este período.</div></td></tr>';return;}tb.innerHTML=list.map(function(t){var cats=t.type==='income'?IC:EC,cat=cats[t.category]||t.category||'—';var isInc=t.type==='income',color=isInc?'var(--green)':'var(--red)',bc=isInc?'badge-green':'badge-red',lbl=isInc?'Ingreso':'Gasto';return'<tr><td style="color:var(--text3)">'+fd(t.date)+'</td><td>'+(t.description||'—')+'</td><td><span class="badge badge-gray">'+cat+'</span></td><td><span class="badge '+bc+'">'+lbl+'</span></td><td style="text-align:right;font-weight:600;color:'+color+'">'+(isInc?'+':'-')+fmt$(t.amount)+'</td><td><button class="btn btn-sm" style="color:var(--red)" data-id="'+t.id+'" onclick="delBtn(this)">✕</button></td></tr>';}).join('');}
+function delBtn(btn){del(btn.getAttribute('data-id'));}
+function switchTab(btn,t){curTab=t;document.querySelectorAll('.tab').forEach(function(b){b.classList.remove('on');});btn.classList.add('on');render();}
+function openM(type){curType=type;document.getElementById('mtit').textContent=type==='income'?'Nuevo ingreso':'Nuevo gasto';document.getElementById('ta').value='';document.getElementById('tdes').value='';document.getElementById('td').value=hoy();var cats=type==='income'?IC:EC,opts='';for(var k in cats)opts+='<option value="'+k+'">'+cats[k]+'</option>';document.getElementById('tcat').innerHTML=opts;document.getElementById('modal').classList.remove('hidden');}
+function closeM(){document.getElementById('modal').classList.add('hidden');}
+async function save(){var amt=parseFloat(document.getElementById('ta').value);if(!amt||amt<=0){toast('Ingresá un monto válido','error');return;}var btn=document.getElementById('bsave');btn.disabled=true;btn.textContent='Guardando…';var r=await db.insert('transactions',{user_id:uid,type:curType,date:document.getElementById('td').value,amount:amt,description:document.getElementById('tdes').value.trim()||null,category:document.getElementById('tcat').value});btn.disabled=false;btn.textContent='Guardar';if(r.error){toast('Error','error');return;}toast(curType==='income'?'Ingreso registrado':'Gasto registrado');closeM();await load();}
+async function del(id){if(!confirm('¿Eliminar esta transacción?'))return;var r=await db.delete('transactions',id);if(r.error){toast('Error','error');return;}toast('Eliminado');await load();}
+</script>
+</body>
+</html>

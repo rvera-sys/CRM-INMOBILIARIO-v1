@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Mi Equipo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">👥 Mi Equipo</div>
+        <div class="ph-sub" id="eq-sub"></div>
+      </div>
+      <div class="flex gap-sm" style="align-items:center">
+        <select id="sm" onchange="load()" style="width:auto">
+          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+          <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+          <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+        </select>
+        <input id="sy" type="number" style="width:90px" onchange="load()">
+      </div>
+    </div>
+
+    <div id="alerts"></div>
+
+    <!-- KPIs globales -->
+    <div class="kpi-grid" style="margin-bottom:1rem">
+      <div class="kpi"><div class="kpi-label">Total agentes</div><div class="kpi-val" id="k-ag">—</div><div class="kpi-sub">en el equipo</div></div>
+      <div class="kpi good"><div class="kpi-label">En meta</div><div class="kpi-val" id="k-meta">—</div><div class="kpi-sub">≥80% rendimiento</div></div>
+      <div class="kpi warn"><div class="kpi-label">En riesgo</div><div class="kpi-val" id="k-risk">—</div><div class="kpi-sub">50–79%</div></div>
+      <div class="kpi bad"><div class="kpi-label">Déficit</div><div class="kpi-val" id="k-def">—</div><div class="kpi-sub">&lt;50%</div></div>
+    </div>
+
+    <div id="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1rem"></div>
+  </main>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid;
+(async function(){var r=await initPage('equipo.html');if(!r)return;if(r.user.role!=='broker'){window.location.replace('dashboard.html');return;}uid=r.user.id;var now=new Date();document.getElementById('sm').value=now.getMonth()+1;document.getElementById('sy').value=now.getFullYear();await load();})();
+async function load(){
+  var month=parseInt(document.getElementById('sm').value),year=parseInt(document.getElementById('sy').value);
+  document.getElementById('eq-sub').textContent='Rendimiento '+['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][month]+' '+year;
+  var agr=await db.getUsers('agent');
+  if(!agr.data||!agr.data.length){document.getElementById('grid').innerHTML='<div class="empty">Sin agentes.</div>';return;}
+  var mm=String(month).padStart(2,'0');
+  var data=await Promise.all(agr.data.map(async function(ag){
+    var aw=await db.query('weekly_tracking',{user_id:ag.id,year:year,month:month,orderBy:'week_number',order:'desc',limit:1});
+    var t=(aw.data&&aw.data[0]&&aw.data[0].weekly_totals)||{};
+    var g=(ag.settings&&ag.settings.monthly_goals)||{};
+    var txr=await db.query('transactions',{user_id:ag.id,dateGte:year+'-'+mm+'-01',dateLte:year+'-'+mm+'-31'});
+    var txAll=txr.data||[];
+    var inc=txAll.filter(function(x){return x.type==='income';}).reduce(function(s,x){return s+Number(x.amount);},0);
+    var exp=txAll.filter(function(x){return x.type==='expense';}).reduce(function(s,x){return s+Number(x.amount);},0);
+    var capsr=await db.query('captures',{user_id:ag.id,status:'active'});
+    var caps=(capsr.data||[]).length;
+    var kpis=[{l:'Contactos',v:t.contacts_worked||0,g:g.contacts||100},{l:'Captaciones',v:t.captures||0,g:g.captures||2},{l:'Visitas',v:t.sale_visits||0,g:g.visits||20},{l:'Cierres',v:t.closed_sales||0,g:g.closed_sales||1}];
+    var avg=Math.round(kpis.reduce(function(s,k){return s+pct(k.v,k.g);},0)/kpis.length);
+    return{ag:ag,t:t,g:g,kpis:kpis,avg:avg,inc:inc,exp:exp,caps:caps};
+  }));
+  document.getElementById('k-ag').textContent=data.length;
+  document.getElementById('k-meta').textContent=data.filter(function(d){return d.avg>=80;}).length;
+  document.getElementById('k-risk').textContent=data.filter(function(d){return d.avg>=50&&d.avg<80;}).length;
+  document.getElementById('k-def').textContent=data.filter(function(d){return d.avg<50;}).length;
+  var atRisk=data.filter(function(d){return d.avg<50;});
+  document.getElementById('alerts').innerHTML=atRisk.length?'<div style="padding:.65rem 1rem;border-radius:6px;font-size:13px;margin-bottom:1rem;background:var(--red-mid);color:#791F1F">En deficit: <strong>'+atRisk.map(function(d){return d.ag.name;}).join(', ')+'</strong></div>':'';
+  data.sort(function(a,b){return b.avg-a.avg;});
+  document.getElementById('grid').innerHTML=data.map(function(d){
+    var ag=d.ag,avg=d.avg,sc=avg>=80?'var(--green)':avg>=50?'var(--amber)':'var(--red)',bc=avg>=80?'badge-green':avg>=50?'badge-amber':'badge-red',lbl=avg>=80?'En meta':avg>=50?'En riesgo':'Deficit';
+    var cols=d.kpis.map(function(k){var p2=pct(k.v,k.g),c2=p2>=80?'var(--green)':p2>=50?'var(--amber)':'var(--red)';return '<div style="text-align:center;background:var(--surface2);border-radius:6px;padding:7px 4px"><div style="font-size:10px;color:var(--text3)">'+k.l+'</div><div style="font-size:15px;font-weight:700;color:'+c2+'">'+k.v+'</div><div style="font-size:10px;color:var(--text3)">/ '+k.g+'</div></div>';}).join('');
+    var avImg=ag.avatar_url?'<img src="'+ag.avatar_url+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer">':'<div class="avatar avatar-md">'+ini(ag.name)+'</div>';
+    return '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.85rem"><div style="display:flex;align-items:center;gap:10px">'+avImg+'<div><div style="font-weight:600;font-size:14px">'+ag.name+'</div><div style="font-size:12px;color:var(--text3)">'+ag.email+'</div></div></div><span class="badge '+bc+'">'+lbl+'</span></div><div style="margin-bottom:.85rem"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="color:var(--text2)">Rendimiento</span><strong style="color:'+sc+'">'+avg+'%</strong></div><div style="height:5px;background:var(--border2);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+avg+'%;background:'+sc+';border-radius:99px;transition:width .5s"></div></div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:.85rem">'+cols+'</div><div style="border-top:0.5px solid var(--border2);padding-top:.75rem;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;text-align:center"><div><div style="font-size:10px;color:var(--green);font-weight:600">INGRESOS</div><div style="font-size:13px;font-weight:600">'+fmt$(d.inc)+'</div></div><div><div style="font-size:10px;color:var(--red);font-weight:600">GASTOS</div><div style="font-size:13px;font-weight:600">'+fmt$(d.exp)+'</div></div><div><div style="font-size:10px;color:var(--text3);font-weight:600">CAPTACIONES</div><div style="font-size:13px;font-weight:600">'+d.caps+'</div></div></div></div>';
+  }).join('');
+}
+</script>
+</body>
+</html>

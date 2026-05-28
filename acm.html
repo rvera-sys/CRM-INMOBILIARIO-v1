@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — ACM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">📋 ACM — Análisis Comparativo de Mercado</div>
+        <div class="ph-sub">Tasaciones y comparativos de mercado</div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Nuevo ACM</button>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Interesado</th><th>Dirección analizada</th><th>Operación</th><th>Fecha</th><th>Valor estimado</th><th>Precio sugerido</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal ACM -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="mtit">Nuevo ACM</div>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fgrid">
+        <div class="frow"><label>Nombre del interesado *</label><input id="aint" placeholder="Juan Pérez"></div>
+        <div class="frow"><label>Teléfono</label><input id="atel" placeholder="11-1234-5678" type="tel"></div>
+      </div>
+      <div class="frow"><label>Dirección a analizar *</label><input id="adir" placeholder="Av. Corrientes 1234, CABA"></div>
+      <div class="fgrid">
+        <div class="frow">
+          <label>Tipo de operación</label>
+          <select id="aop">
+            <option value="venta">Venta</option>
+            <option value="alquiler">Alquiler</option>
+          </select>
+        </div>
+        <div class="frow"><label>Fecha del ACM</label><input id="afecha" type="date"></div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Superficie (m²)</label><input id="asup" type="number" placeholder="70"></div>
+        <div class="frow"><label>Ambientes</label><input id="aamb" type="number" placeholder="3"></div>
+      </div>
+      <div class="fgrid">
+        <div class="frow"><label>Valor estimado USD</label><input id="aval" type="number" placeholder="150000" oninput="calcSug()"></div>
+        <div class="frow"><label>Precio sugerido USD</label><input id="asug" type="number" placeholder="145000"></div>
+      </div>
+      <div class="frow">
+        <label>Estado</label>
+        <select id="ast">
+          <option value="draft">Borrador</option>
+          <option value="sent">Enviado al cliente</option>
+          <option value="accepted">Aceptado</option>
+          <option value="rejected">Rechazado</option>
+        </select>
+      </div>
+      <div class="frow"><label>Observaciones / Comparativos</label><textarea id="anotes" placeholder="Comparables analizados, estado del mercado, observaciones…" style="min-height:90px"></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="bsave" onclick="save()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid,all=[],eid=null;
+var ST={draft:['badge-gray','Borrador'],sent:['badge-blue','Enviado'],accepted:['badge-green','Aceptado'],rejected:['badge-red','Rechazado']};
+(async function(){var r=await initPage('acm.html');if(!r)return;uid=r.user.id;await load();})();
+async function load(){
+  var r=await db.query('acms',{user_id:uid,orderBy:'appraisal_date',order:'desc'});
+  all=r.data||[];render(all);
+}
+function render(list){var tb=document.getElementById('tbody');if(!list.length){tb.innerHTML='<tr><td colspan="8"><div class="empty">Sin analisis.</div></td></tr>';return;}tb.innerHTML=list.map(function(a){var st=ST[a.status]||['badge-gray',a.status];return'<tr><td><div style="font-weight:500">'+a.interested_name+'</div>'+(a.interested_phone?'<div style="font-size:11px;color:var(--text3)">'+a.interested_phone+'</div>':'')+'</td><td>'+a.address+'</td><td><span class="badge badge-gray">'+(a.operation_type||'venta').charAt(0).toUpperCase()+(a.operation_type||'venta').slice(1)+'</span></td><td style="color:var(--text3)">'+fd(a.appraisal_date)+'</td><td>'+fmtU(a.estimated_value)+'</td><td style="font-weight:500;color:var(--green)">'+fmtU(a.suggested_price)+'</td><td><span class="badge '+st[0]+'">'+st[1]+'</span></td><td><button class="btn btn-sm" data-id="'+a.id+'" onclick="editBtn(this)">Ver/Editar</button></td></tr>';}).join('');}
+function editBtn(btn){edit(btn.getAttribute('data-id'));}
+function calcSug(){var v=parseFloat(document.getElementById('aval').value)||0;if(v)document.getElementById('asug').value=Math.round(v*0.97);}
+function openModal(){eid=null;document.getElementById('mtit').textContent='Nuevo ACM';['aint','atel','adir','asup','aamb','aval','asug','anotes'].forEach(function(i){document.getElementById(i).value='';});document.getElementById('afecha').value=hoy();document.getElementById('aop').value='venta';document.getElementById('ast').value='draft';document.getElementById('modal').classList.remove('hidden');}
+function closeModal(){document.getElementById('modal').classList.add('hidden');eid=null;}
+function edit(id){var a=null;for(var i=0;i<all.length;i++){if(all[i].id===id){a=all[i];break;}}if(!a)return;eid=id;document.getElementById('mtit').textContent='Editar ACM';document.getElementById('aint').value=a.interested_name||'';document.getElementById('atel').value=a.interested_phone||'';document.getElementById('adir').value=a.address||'';document.getElementById('afecha').value=a.appraisal_date||hoy();document.getElementById('aop').value=a.operation_type||'venta';document.getElementById('asup').value=a.area||'';document.getElementById('aamb').value=a.rooms||'';document.getElementById('aval').value=a.estimated_value||'';document.getElementById('asug').value=a.suggested_price||'';document.getElementById('ast').value=a.status||'draft';document.getElementById('anotes').value=a.notes||'';document.getElementById('modal').classList.remove('hidden');}
+async function save(){
+  var name=document.getElementById('aint').value.trim(),addr=document.getElementById('adir').value.trim();
+  if(!name||!addr){toast('Interesado y direccion requeridos','error');return;}
+  var btn=document.getElementById('bsave');btn.disabled=true;btn.textContent='Guardando...';
+  var p={interested_name:name,interested_phone:document.getElementById('atel').value.trim()||null,address:addr,appraisal_date:document.getElementById('afecha').value,operation_type:document.getElementById('aop').value,area:parseFloat(document.getElementById('asup').value)||null,rooms:parseInt(document.getElementById('aamb').value)||null,estimated_value:parseFloat(document.getElementById('aval').value)||null,suggested_price:parseFloat(document.getElementById('asug').value)||null,status:document.getElementById('ast').value,notes:document.getElementById('anotes').value.trim()||null,updated_at:new Date().toISOString(),user_id:uid};
+  var r=eid?await db.update('acms',eid,p):await db.insert('acms',p);
+  btn.disabled=false;btn.textContent='Guardar';
+  if(r.error){toast('Error: '+r.error,'error');return;}
+  toast(eid?'ACM actualizado':'ACM creado');closeModal();await load();
+}
+</script>
+</body>
+</html>

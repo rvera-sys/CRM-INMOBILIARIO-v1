@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Facturación</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+  <main class="main">
+    <div class="ph">
+      <div>
+        <div class="ph-title">🧾 Facturación</div>
+        <div class="ph-sub">Calculadora de honorarios RE/MAX</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+      <!-- Calculadora -->
+      <div class="card">
+        <div class="card-title">🔢 Calculadora de comisiones</div>
+        <div class="frow"><label>Valor de la operación (USD)</label><input id="montoUSD" type="number" value="100000" oninput="calcularFactura()"></div>
+        <div class="fgrid">
+          <div class="frow"><label>% Comisión vendedor</label><input id="comVendedor" type="number" value="3" step="0.5" oninput="calcularFactura()"></div>
+          <div class="frow"><label>% Comisión comprador</label><input id="comComprador" type="number" value="4" step="0.5" oninput="calcularFactura()"></div>
+        </div>
+        <div class="fgrid">
+          <div class="frow"><label>% a facturar (de la com. total)</label><input id="pctFacturar" type="number" value="30" step="5" oninput="calcularFactura()"></div>
+          <div class="frow"><label>% IVA</label><input id="pctIVA" type="number" value="21" oninput="calcularFactura()"></div>
+        </div>
+        <div class="fgrid">
+          <div class="frow"><label>% Agente</label><input id="pctAgente" type="number" value="45" oninput="calcularFactura()"></div>
+          <div class="frow"><label>% Oficina</label><input id="pctOficina" type="number" value="55" oninput="calcularFactura()"></div>
+        </div>
+
+        <!-- Resultado -->
+        <div id="resultadoFactura" style="background:var(--surface2);border-radius:8px;padding:14px;margin-top:.5rem"></div>
+        <div style="margin-top:1rem;display:flex;gap:8px">
+          <button class="btn btn-primary" onclick="generarFactura()">✅ Generar factura</button>
+          <button class="btn" onclick="calcularFactura()">🔄 Recalcular</button>
+        </div>
+      </div>
+
+      <!-- Resumen visual -->
+      <div class="card" id="resumen-visual">
+        <div class="card-title">📊 Distribución de la operación</div>
+        <div id="dist-visual"></div>
+      </div>
+    </div>
+
+    <!-- Historial de facturas -->
+    <div class="card">
+      <div class="card-title">📋 Historial de facturas</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>N°</th><th>Fecha</th><th>Propiedad</th><th>Valor operación</th><th>Total factura</th><th>Tu parte</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="facturasBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+
+<script src="shared.js"></script>
+<script>
+var uid,facturas=[];
+(async function(){var r=await initPage('facturacion.html');if(!r)return;uid=r.user.id;calcularFactura();await loadFacturas();})();
+function calcularFactura(){
+  var monto=parseFloat(document.getElementById('montoUSD').value)||0;
+  var cv=parseFloat(document.getElementById('comVendedor').value)||0;
+  var cc=parseFloat(document.getElementById('comComprador').value)||0;
+  var pctF=parseFloat(document.getElementById('pctFacturar').value)||30;
+  var iva=parseFloat(document.getElementById('pctIVA').value)||21;
+  var pa=parseFloat(document.getElementById('pctAgente').value)||45;
+  var po=parseFloat(document.getElementById('pctOficina').value)||55;
+  var comTotal=(monto*cv/100)+(monto*cc/100);
+  var aFacturar=comTotal*pctF/100;
+  var montoIVA=aFacturar*iva/100;
+  var totalFactura=aFacturar+montoIVA;
+  var parteAgente=aFacturar*pa/100;
+  var parteOficina=aFacturar*po/100;
+  document.getElementById('resultadoFactura').innerHTML=
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+    +row('Comision total bruta',fmtU(comTotal))
+    +row('A facturar ('+pctF+'%)',fmtU(aFacturar))
+    +row('IVA ('+iva+'%)',fmtU(montoIVA))
+    +rowBig('Total factura',fmtU(totalFactura),'var(--blue)')
+    +rowBig('Tu parte ('+pa+'%)',fmtU(parteAgente),'var(--green)')
+    +row('Parte oficina ('+po+'%)',fmtU(parteOficina))
+    +'</div>';
+  document.getElementById('dist-visual').innerHTML=
+    '<div style="margin-bottom:.85rem">'
+    +bar('Com. vendedor ('+cv+'%)',monto*cv/100,comTotal,'var(--red)')
+    +bar('Com. comprador ('+cc+'%)',monto*cc/100,comTotal,'var(--blue)')
+    +'</div><div style="margin-bottom:.85rem">'
+    +bar('Tu parte',parteAgente,totalFactura,'var(--green)')
+    +bar('Oficina',parteOficina,totalFactura,'var(--amber)')
+    +bar('IVA',montoIVA,totalFactura,'var(--text3)')
+    +'</div>';
+}
+function row(l,v){return'<div style="padding:5px 0;border-bottom:0.5px solid var(--border2);font-size:12px;display:flex;justify-content:space-between"><span style="color:var(--text2)">'+l+'</span><strong>'+v+'</strong></div>';}
+function rowBig(l,v,c){return'<div style="padding:6px 0;border-bottom:0.5px solid var(--border2);display:flex;justify-content:space-between"><span style="font-weight:600">'+l+'</span><strong style="color:'+c+'">'+v+'</strong></div>';}
+function bar(l,v,total,c){var p=total>0?Math.round(v/total*100):0;return'<div style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px"><span style="color:var(--text2)">'+l+'</span><span style="font-weight:500">'+fmtU(v)+'</span></div><div style="height:6px;background:var(--border2);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+p+'%;background:'+c+';border-radius:99px"></div></div></div>';}
+async function generarFactura(){
+  var monto=parseFloat(document.getElementById('montoUSD').value)||0;if(!monto){toast('Ingresa un valor','error');return;}
+  var cv=parseFloat(document.getElementById('comVendedor').value)||0,cc=parseFloat(document.getElementById('comComprador').value)||0,pctF=parseFloat(document.getElementById('pctFacturar').value)||30,iva=parseFloat(document.getElementById('pctIVA').value)||21,pa=parseFloat(document.getElementById('pctAgente').value)||45;
+  var comTotal=(monto*cv/100)+(monto*cc/100),aFacturar=comTotal*pctF/100,montoIVA=aFacturar*iva/100,totalFactura=aFacturar+montoIVA,parteAgente=aFacturar*pa/100;
+  var r=await db.insert('invoices',{user_id:uid,date:hoy(),operation_value:monto,commission_total:comTotal,amount_to_invoice:aFacturar,iva_amount:montoIVA,total:totalFactura,agent_amount:parteAgente,status:'pending',settings:{cv:cv,cc:cc,pctF:pctF,iva:iva,pa:pa}});
+  if(r.error){toast('Error: '+r.error,'error');return;}
+  toast('Factura generada');await loadFacturas();
+}
+async function loadFacturas(){
+  var r=await db.query('invoices',{user_id:uid,orderBy:'date',order:'desc'});
+  facturas=r.data||[];
+  var tb=document.getElementById('facturasBody');
+  if(!facturas.length){tb.innerHTML='<tr><td colspan="8"><div class="empty">Sin facturas.</div></td></tr>';return;}
+  tb.innerHTML=facturas.map(function(f,i){
+    var st=f.status==='paid'?'badge-green':f.status==='pending'?'badge-amber':'badge-gray';
+    var stl=f.status==='paid'?'Cobrada':f.status==='pending'?'Pendiente':'Anulada';
+    return '<tr><td style="font-weight:600;color:var(--blue)">#'+(facturas.length-i)+'</td><td style="color:var(--text3)">'+fd(f.date)+'</td><td>'+(f.property_name||'—')+'</td><td>'+fmtU(f.operation_value)+'</td><td class="fw">'+fmtU(f.total)+'</td><td class="fw text-green">'+fmtU(f.agent_amount)+'</td><td><span class="badge '+st+'">'+stl+'</span></td><td><button class="btn btn-sm" data-id="'+f.id+'" data-status="'+f.status+'" onclick="togglePaid(this)">'+(f.status==='paid'?'Pendiente':'Cobrada')+'</button></td></tr>';
+  }).join('');
+}
+async function togglePaid(btn){var id=btn.getAttribute('data-id'),cur=btn.getAttribute('data-status');var r=await db.update('invoices',id,{status:cur==='paid'?'pending':'paid'});if(r.error){toast('Error','error');return;}toast('Actualizado');await loadFacturas();}
+</script>
+</body>
+</html>

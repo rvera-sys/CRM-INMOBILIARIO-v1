@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#cc0000">
+<title>RE/MAX — Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="tc"></div>
+<div class="loading" id="loading">Cargando…</div>
+<div id="sidebar-container"></div>
+
+<div id="app" style="display:none">
+<main class="main">
+  <div class="ph">
+    <div>
+      <div class="ph-title" id="wtit">Hola</div>
+      <div class="ph-sub" id="wsub"></div>
+      <div class="ph-sub" id="whoy" style="margin-top:2px"></div>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi" id="kpi-con"><div class="kpi-label">Contactos</div><div class="kpi-val">—</div><div class="kpi-sub">—</div><div class="kpi-bar"><div class="kpi-fill" style="width:0%"></div></div></div>
+    <div class="kpi" id="kpi-cap"><div class="kpi-label">Captaciones</div><div class="kpi-val">—</div><div class="kpi-sub">—</div><div class="kpi-bar"><div class="kpi-fill" style="width:0%"></div></div></div>
+    <div class="kpi" id="kpi-vis"><div class="kpi-label">Visitas</div><div class="kpi-val">—</div><div class="kpi-sub">—</div><div class="kpi-bar"><div class="kpi-fill" style="width:0%"></div></div></div>
+    <div class="kpi" id="kpi-cie"><div class="kpi-label">Cierres</div><div class="kpi-val">—</div><div class="kpi-sub">—</div><div class="kpi-bar"><div class="kpi-fill" style="width:0%"></div></div></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0">
+    <div class="card">
+      <div class="card-title">📋 Semana actual</div>
+      <div id="wbox"><div class="muted">Sin datos esta semana.</div></div>
+      <a href="seguimiento.html" class="btn btn-sm" style="margin-top:.75rem">Ver seguimiento →</a>
+    </div>
+    <div class="card">
+      <div class="card-title">💰 Finanzas del mes</div>
+      <div id="fbox"><div class="muted">Sin transacciones.</div></div>
+      <a href="finanzas.html" class="btn btn-sm" style="margin-top:.75rem">Ver finanzas →</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem">
+    <div class="flex-between mb-2">
+      <div class="card-title" style="margin:0">📈 Evolución anual</div>
+      <select id="chart-metric" onchange="updateChart()" class="btn btn-sm" style="padding:.3rem .6rem">
+        <option value="contacts_worked">Contactos</option>
+        <option value="captures">Captaciones</option>
+        <option value="sale_visits">Visitas</option>
+        <option value="closed_sales">Cierres</option>
+      </select>
+    </div>
+    <canvas id="myChart" height="100"></canvas>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem">
+    <div class="flex-between mb-2">
+      <div class="card-title" style="margin:0">🔔 Seguimiento pendiente</div>
+      <a href="contactos.html" class="btn btn-sm">Ver todos</a>
+    </div>
+    <div id="rbox"><div class="muted">Sin pendientes.</div></div>
+  </div>
+
+  <div id="broker-sec" class="hidden">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+      <div class="card">
+        <div class="flex-between mb-2">
+          <div class="card-title" style="margin:0">🏆 Ranking del equipo</div>
+          <select id="rank-metric" onchange="renderRanking()" class="btn btn-sm" style="padding:.3rem .6rem">
+            <option value="contacts_worked">Contactos</option>
+            <option value="captures">Captaciones</option>
+            <option value="sale_visits">Visitas</option>
+            <option value="closed_sales">Cierres</option>
+          </select>
+        </div>
+        <div id="ranking-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">👥 Estado del equipo</div>
+        <div id="team-status"></div>
+      </div>
+    </div>
+    <div style="text-align:right;margin-bottom:1rem">
+      <a href="equipo.html" class="btn btn-primary">Ver equipo completo →</a>
+    </div>
+  </div>
+</main>
+</div>
+
+<script src="shared.js"></script>
+<script>
+var chartInst=null, chartData=[], agentData=[];
+
+function updateChart(){
+  var metric=document.getElementById('chart-metric').value;
+  var labels=chartData.map(function(d){return MNS[d.month-1];});
+  var values=chartData.map(function(d){return (d.weekly_totals&&d.weekly_totals[metric])||0;});
+  var mx=Math.max.apply(null,values.concat([1]));
+  if(chartInst) chartInst.destroy();
+  chartInst=new Chart(document.getElementById('myChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:labels,datasets:[{data:values,
+      backgroundColor:values.map(function(v){return v/mx>=.8?'rgba(26,122,60,.85)':v/mx>=.5?'rgba(180,83,9,.85)':'rgba(204,0,0,.85)';}),
+      borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{beginAtZero:true,ticks:{precision:0,font:{size:11}},grid:{color:'rgba(0,0,0,.04)'}},
+              x:{grid:{display:false},ticks:{font:{size:11}}}}}
+  });
+}
+
+function renderRanking(){
+  if(!agentData.length) return;
+  var metric=document.getElementById('rank-metric').value;
+  var sorted=agentData.slice().sort(function(a,b){return((b.weekly_totals&&b.weekly_totals[metric])||0)-((a.weekly_totals&&a.weekly_totals[metric])||0);});
+  var mx=Math.max.apply(null,sorted.map(function(a){return(a.weekly_totals&&a.weekly_totals[metric])||0;}).concat([1]));
+  var rc=['r1','r2','r3'];
+  document.getElementById('ranking-list').innerHTML=sorted.map(function(ag,i){
+    var val=(ag.weekly_totals&&ag.weekly_totals[metric])||0, bp=Math.round(val/mx*100);
+    var bc=bp>=80?'var(--green)':bp>=50?'var(--amber)':'var(--red)';
+    return '<div class="rank-row"><div class="rank-num '+(rc[i]||'rn')+'">'+(i+1)+'</div>'
+      +'<div class="avatar avatar-sm">'+ini(ag.name)+'</div>'
+      +'<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500;margin-bottom:3px">'+ag.name+'</div>'
+      +'<div style="height:5px;background:var(--border2);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+bp+'%;background:'+bc+';border-radius:99px"></div></div></div>'
+      +'<div style="font-size:16px;font-weight:700;color:'+bc+';min-width:28px;text-align:right">'+val+'</div></div>';
+  }).join('');
+}
+
+(async function(){
+  var r=await initPage('dashboard.html'); if(!r) return;
+  var user=r.user, now=new Date(), month=now.getMonth()+1, year=now.getFullYear();
+  var goals=(user.settings&&user.settings.monthly_goals)||{};
+
+  document.getElementById('wtit').textContent='Hola, '+((user.name||'').split(' ')[0]||'Agente');
+  document.getElementById('wsub').textContent=MN[now.getMonth()]+' '+year;
+  document.getElementById('whoy').textContent=now.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+
+  // Semana actual
+  var wr=await db.query('weekly_tracking',{user_id:user.id,year:year,month:month,orderBy:'week_number',order:'desc',limit:1});
+  var wt=(wr.data&&wr.data[0]&&wr.data[0].weekly_totals)||{};
+  kpi('con',wt.contacts_worked||0,goals.contacts||100);
+  kpi('cap',wt.captures||0,goals.captures||2);
+  kpi('vis',wt.sale_visits||0,goals.visits||20);
+  kpi('cie',wt.closed_sales||0,goals.closed_sales||1);
+
+  if(wr.data&&wr.data[0]){
+    document.getElementById('wbox').innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">'
+      +[['Contactos',wt.contacts_worked],['Pre-listings',wt.prelistings],['Tasaciones',wt.appraisals],['Captaciones',wt.captures],['Consultas',wt.sale_consultations],['Visitas',wt.sale_visits]]
+      .map(function(x){return'<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:0.5px solid var(--border2);font-size:12px"><span style="color:var(--text2)">'+x[0]+'</span><strong>'+(x[1]||0)+'</strong></div>';}).join('')+'</div>';
+  }
+
+  // Finanzas mes
+  var mm=String(month).padStart(2,'0');
+  var txr=await db.query('transactions',{user_id:user.id,dateGte:year+'-'+mm+'-01',dateLte:year+'-'+mm+'-31'});
+  var txAll=txr.data||[];
+  var inc=txAll.filter(function(t){return t.type==='income';}).reduce(function(s,t){return s+Number(t.amount);},0);
+  var exp=txAll.filter(function(t){return t.type==='expense';}).reduce(function(s,t){return s+Number(t.amount);},0);
+  var bal=inc-exp;
+  document.getElementById('fbox').innerHTML='<div class="fin-trio">'
+    +'<div class="fin-box" style="background:var(--green-light)"><div class="fin-label" style="color:#3B6D11">INGRESOS</div><div class="fin-val" style="color:#27500A">'+fmt$(inc)+'</div></div>'
+    +'<div class="fin-box" style="background:var(--red-mid)"><div class="fin-label" style="color:#A32D2D">GASTOS</div><div class="fin-val" style="color:#791F1F">'+fmt$(exp)+'</div></div>'
+    +'<div class="fin-box" style="background:var(--surface2)"><div class="fin-label" style="color:var(--text2)">NETO</div><div class="fin-val" style="color:'+(bal>=0?'var(--green)':'var(--red)')+'">'+fmt$(bal)+'</div></div>'
+    +'</div>';
+
+  // Gráfico anual
+  var awr=await db.query('weekly_tracking',{user_id:user.id,year:year,orderBy:'month'});
+  var bm={};
+  (awr.data||[]).forEach(function(w){
+    var m=w.month;
+    if(!bm[m]) bm[m]={month:m,weekly_totals:{}};
+    Object.keys(w.weekly_totals||{}).forEach(function(k){ bm[m].weekly_totals[k]=(bm[m].weekly_totals[k]||0)+(w.weekly_totals[k]||0); });
+  });
+  chartData=[];
+  for(var i=1;i<=month;i++) chartData.push(bm[i]||{month:i,weekly_totals:{}});
+  updateChart();
+
+  // Contactos pendientes
+  var cr=await db.query('contacts',{user_id:user.id,status:'active',orderBy:'next_action_date',limit:5});
+  var pending=(cr.data||[]).filter(function(c){return c.next_action_date&&c.next_action_date<=hoy();});
+  if(pending.length){
+    document.getElementById('rbox').innerHTML=pending.map(function(c){
+      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid var(--border2)">'
+        +'<div style="display:flex;align-items:center;gap:9px"><div class="avatar avatar-sm">'+ini(c.name)+'</div>'
+        +'<div><div style="font-size:13px;font-weight:500">'+c.name+'</div>'
+        +'<div style="font-size:11px;color:var(--red)">'+fd(c.next_action_date)+'</div></div></div>'
+        +'<a href="contactos.html" class="btn btn-sm">Ver</a></div>';
+    }).join('');
+  }
+
+  // BROKER: equipo
+  if(user.role==='broker'){
+    document.getElementById('broker-sec').classList.remove('hidden');
+    var agr=await db.getUsers('agent');
+    if(agr.data&&agr.data.length){
+      agentData=await Promise.all(agr.data.map(async function(ag){
+        var awr2=await db.query('weekly_tracking',{user_id:ag.id,year:year,month:month,orderBy:'week_number',order:'desc',limit:1});
+        var t=(awr2.data&&awr2.data[0]&&awr2.data[0].weekly_totals)||{};
+        return Object.assign({},ag,{weekly_totals:t,goals:(ag.settings&&ag.settings.monthly_goals)||{}});
+      }));
+      renderRanking();
+    }
+  }
+})();
+</script>
+</body>
+</html>
